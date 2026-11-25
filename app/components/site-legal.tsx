@@ -26,6 +26,10 @@ export function SiteLegal({ kind }: { kind: "privacy" | "terms" }) {
           >
             {kind === "privacy" ? t("siteLegal.app_privacy") : t("siteLegal.app_terms")}
           </a>
+          {" · "}
+          <a href="/business-terms.html" className="font-medium text-brand hover:underline">
+            {t("siteLegal.business_terms")}
+          </a>
         </p>
         {sections.map((section) => (
           <section key={section} className="mt-8">
