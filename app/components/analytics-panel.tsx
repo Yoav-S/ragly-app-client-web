@@ -232,7 +232,6 @@ export function AnalyticsPanel({
         if (!cancelled) {
           if (dataRef.current) {
             if (days !== loadedDaysRef.current) setDays(loadedDaysRef.current);
-            setError(t("dashboard.analytics_keep_last"));
           } else {
             setError(t("dashboard.analytics_error"));
           }
@@ -356,7 +355,6 @@ export function AdminAnalytics() {
         if (!cancelled) {
           if (overviewRef.current) {
             if (days !== loadedDaysRef.current) setDays(loadedDaysRef.current);
-            setError(t("dashboard.analytics_keep_last"));
           } else {
             setError(t("dashboard.analytics_error"));
           }
@@ -526,11 +524,6 @@ function AnalyticsReport({
         days={days}
         onDays={onDays}
       />
-      {error ? (
-        <p className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]" role="alert">
-          {error}
-        </p>
-      ) : null}
 
       {activeTab === "overview" ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
