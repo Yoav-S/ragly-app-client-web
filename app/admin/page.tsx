@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AdminAnalytics } from "../components/analytics-panel";
 import { AdminCreateForm } from "../components/admin-create-form";
 import { AdminShell, useAdminSession, type AdminTab } from "../components/admin-shell";
+import { AdminUsers } from "../components/admin-users";
 import { BusinessDirectory } from "../components/business-directory";
 import { apiGet } from "@/lib/api";
 import { readAdminDirectoryFilters, writeAdminDirectoryFilters, type StatusFilter } from "@/lib/admin-directory";
@@ -82,34 +83,25 @@ function Admin() {
     router.replace(next === "businesses" ? "/admin" : `/admin?tab=${next}`);
   }
 
-  function reloadBoard() {
+  function refreshBoard() {
     setNotice("");
     setDirectoryVersion((version) => version + 1);
     void refreshCounts();
   }
 
   return (
-    <AdminShell tab={tab} onTab={go} search={tab === "businesses" && !creating ? { value: query, onChange: setQuery } : undefined}>
+    <AdminShell tab={tab} onTab={go}>
       {tab === "businesses" ? (
         <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-2xl font-medium leading-none text-foreground sm:text-[32px]">{t("admin.tab_businesses")}</h1>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={reloadBoard}
-                className="inline-flex h-11 items-center rounded-full border border-line bg-surface px-5 text-sm font-medium text-foreground hover:border-brand"
-              >
-                {t("admin.reload")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setCreating((value) => !value)}
-                className="inline-flex h-11 items-center rounded-full bg-[#111827] px-5 text-sm font-medium text-white"
-              >
-                {creating ? t("done") : t("admin.create_business")}
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setCreating((value) => !value)}
+              className="inline-flex h-11 items-center rounded-full bg-[#111827] px-5 text-sm font-medium text-white"
+            >
+              {creating ? t("done") : t("admin.create_business")}
+            </button>
           </div>
 
           <div className="mt-6 grid grid-cols-1 gap-3 sm:mt-7 sm:grid-cols-3">
@@ -146,7 +138,7 @@ function Admin() {
                 onCreated={() => {
                   setCreating(false);
                   setNotice(t("admin.published_now"));
-                  reloadBoard();
+                  refreshBoard();
                 }}
               />
             </section>
@@ -156,6 +148,7 @@ function Admin() {
                 status={directoryStatus}
                 onStatusChange={setDirectoryStatus}
                 query={query}
+                onQueryChange={setQuery}
                 reloadKey={directoryVersion}
                 onResetFilters={() => {
                   setDirectoryStatus("all");
@@ -169,6 +162,8 @@ function Admin() {
         </>
       ) : tab === "analytics" ? (
         <AdminAnalytics />
+      ) : tab === "users" ? (
+        <AdminUsers />
       ) : (
         <EmptyTab title={t(`admin.tab_${tab}`)} />
       )}

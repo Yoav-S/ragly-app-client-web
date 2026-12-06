@@ -33,12 +33,14 @@ export function BusinessDirectory({
   status,
   onStatusChange,
   query,
+  onQueryChange,
   reloadKey,
   onResetFilters,
 }: {
   status: StatusFilter;
   onStatusChange: (status: StatusFilter) => void;
   query: string;
+  onQueryChange: (query: string) => void;
   reloadKey: number;
   onResetFilters: () => void;
 }) {
@@ -166,8 +168,29 @@ export function BusinessDirectory({
   return (
     <div className="mt-6">
       <div className="overflow-hidden rounded-[24px] border border-line bg-surface sm:rounded-[28px]">
-        <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:px-6">
-          <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-3">
+        <div className="flex flex-col gap-3 px-4 py-4 sm:px-6">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+            <label className="block w-full max-w-xs sm:w-52">
+              <span className="text-xs font-medium text-muted">{t("admin.search")}</span>
+              <input
+                value={query}
+                onChange={(event) => onQueryChange(event.target.value)}
+                placeholder={t("admin.search")}
+                className="mt-1 h-10 w-full rounded-full border border-line bg-background px-4 text-sm text-foreground outline-none focus:border-brand"
+              />
+            </label>
+            <div className="flex shrink-0 flex-wrap items-end justify-end gap-2">
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex h-10 items-center rounded-full border border-line bg-surface px-4 text-sm font-medium text-foreground hover:border-brand"
+              >
+                {t("admin.reset_filters")}
+              </button>
+              <Pager page={page} pages={pageCount} disabled={loading} onPage={setPage} />
+            </div>
+          </div>
+          <div className="grid min-w-0 gap-3 sm:grid-cols-3">
             <Select label={t("business.category")} value={category} onChange={(value) => setCategory(value as BusinessCategory | "all")}>
               <option value="all">{withCount(t("admin.filter_all"), facets.category.all)}</option>
               {CATEGORIES.map((item) => (
@@ -189,16 +212,6 @@ export function BusinessDirectory({
               <option value="owned">{withCount(t("admin.owned"), facets.ownership.owned)}</option>
               <option value="unowned">{withCount(t("admin.not_owned"), facets.ownership.unowned)}</option>
             </Select>
-          </div>
-          <div className="flex shrink-0 flex-wrap items-end justify-end gap-2">
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex h-10 items-center rounded-full border border-line bg-surface px-4 text-sm font-medium text-foreground hover:border-brand"
-            >
-              {t("admin.reset_filters")}
-            </button>
-            <Pager page={page} pages={pageCount} disabled={loading} onPage={setPage} />
           </div>
         </div>
 

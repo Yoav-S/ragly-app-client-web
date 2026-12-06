@@ -52,12 +52,10 @@ export function useAdminSession() {
 export function AdminShell({
   tab,
   onTab,
-  search,
   children,
 }: {
   tab: AdminTab;
   onTab: (tab: AdminTab) => void;
-  search?: { value: string; onChange: (value: string) => void };
   children: ReactNode;
 }) {
   const { t } = useI18n();
@@ -120,18 +118,6 @@ export function AdminShell({
             ))}
           </nav>
           <div className="ms-auto flex items-center gap-2 sm:gap-3">
-            {search ? (
-              <label className="relative hidden md:block">
-                <span className="sr-only">{t("admin.search")}</span>
-                <SearchIcon />
-                <input
-                  value={search.value}
-                  onChange={(event) => search.onChange(event.target.value)}
-                  placeholder={t("admin.search")}
-                  className="h-10 w-52 rounded-full border border-line bg-background ps-9 pe-4 text-sm text-foreground outline-none focus:border-brand lg:w-72"
-                />
-              </label>
-            ) : null}
             <LanguageSwitcher />
             <AccountMenu />
           </div>
@@ -158,34 +144,7 @@ export function AdminShell({
                 </button>
               ))}
             </nav>
-            {search ? (
-              <label className="relative mt-6 block">
-                <span className="sr-only">{t("admin.search")}</span>
-                <SearchIcon />
-                <input
-                  value={search.value}
-                  onChange={(event) => search.onChange(event.target.value)}
-                  placeholder={t("admin.search")}
-                  className="h-11 w-full rounded-full border border-line bg-background ps-9 pe-4 text-sm text-foreground outline-none focus:border-brand"
-                />
-              </label>
-            ) : null}
           </div>
-        </div>
-      ) : null}
-
-      {search ? (
-        <div className="border-b border-line bg-surface px-4 py-3 md:hidden">
-          <label className="relative block">
-            <span className="sr-only">{t("admin.search")}</span>
-            <SearchIcon />
-            <input
-              value={search.value}
-              onChange={(event) => search.onChange(event.target.value)}
-              placeholder={t("admin.search")}
-              className="h-11 w-full rounded-full border border-line bg-background ps-9 pe-4 text-sm text-foreground outline-none focus:border-brand"
-            />
-          </label>
         </div>
       ) : null}
 
@@ -206,19 +165,6 @@ function BurgerIcon({ open }: { open: boolean }) {
           <path d="M5 17h14" strokeLinecap="round" />
         </>
       )}
-    </svg>
-  );
-}
-
-function SearchIcon() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 24 24"
-      className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 fill-none stroke-muted stroke-2"
-    >
-      <circle cx="11" cy="11" r="6.5" />
-      <path d="m16 16 4 4" strokeLinecap="round" />
     </svg>
   );
 }
