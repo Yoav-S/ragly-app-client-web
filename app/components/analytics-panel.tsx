@@ -445,20 +445,20 @@ function SliceTable({
         <table className="w-full min-w-[44rem] text-start text-sm">
           <thead>
             <tr className="text-muted">
-              <th className="pb-2 pe-3 font-medium">{column}</th>
-              <th className="pb-2 pe-3 text-end font-medium">{t("dashboard.analytics_impressions")}</th>
-              <th className="pb-2 pe-3 text-end font-medium">{t("dashboard.analytics_views")}</th>
-              <th className="pb-2 pe-3 text-end font-medium">{t("dashboard.analytics_visitors")}</th>
-              <th className="pb-2 pe-3 text-end font-medium">{t("dashboard.analytics_calls")}</th>
-              <th className="pb-2 pe-3 text-end font-medium">{t("dashboard.analytics_directions")}</th>
-              <th className="pb-2 pe-3 text-end font-medium">{t("dashboard.analytics_website")}</th>
-              <th className="pb-2 text-end font-medium">{t("dashboard.analytics_instagram")}</th>
+              <th className="pb-2 pe-4 text-start font-medium">{column}</th>
+              <th className="pb-2 pe-4 text-start font-medium">{t("dashboard.analytics_impressions")}</th>
+              <th className="pb-2 pe-4 text-start font-medium">{t("dashboard.analytics_views")}</th>
+              <th className="pb-2 pe-4 text-start font-medium">{t("dashboard.analytics_visitors")}</th>
+              <th className="pb-2 pe-4 text-start font-medium">{t("dashboard.analytics_calls")}</th>
+              <th className="pb-2 pe-4 text-start font-medium">{t("dashboard.analytics_directions")}</th>
+              <th className="pb-2 pe-4 text-start font-medium">{t("dashboard.analytics_website")}</th>
+              <th className="pb-2 text-start font-medium">{t("dashboard.analytics_instagram")}</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.id} className="border-t border-line">
-                <td className="py-2 pe-3">
+                <td className="py-2 pe-4 text-start">
                   {onSelect ? (
                     <button
                       type="button"
@@ -497,7 +497,7 @@ function MetricCell({
   last?: boolean;
 }) {
   return (
-    <td className={`py-2 text-end tabular-nums text-foreground ${last ? "" : "pe-3"}`}>
+    <td className={`py-2 text-start tabular-nums text-foreground ${last ? "" : "pe-4"}`}>
       {value.toLocaleString(locale)}
     </td>
   );
