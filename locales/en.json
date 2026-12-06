@@ -179,6 +179,7 @@
     "analytics_privacy": "Counts only. No names, emails, or phone numbers of pet owners.",
     "analytics_no_branches": "This business has no branches yet.",
     "analytics_error": "Analytics could not be loaded.",
+    "analytics_keep_last": "That period could not be loaded. Showing your last successful range.",
     "details_body": "Name, logo, and how pet owners reach the business.",
     "account_title": "Account",
     "account_photo": "Profile photo",

@@ -179,6 +179,7 @@
     "analytics_privacy": "Doar numărători. Fără nume, emailuri sau telefoane ale stăpânilor.",
     "analytics_no_branches": "Afacerea asta nu are încă puncte.",
     "analytics_error": "Analizele nu au putut fi încărcate.",
+    "analytics_keep_last": "Perioada asta nu a putut fi încărcată. Se afișează ultimul interval reușit.",
     "details_body": "Numele, logo-ul și cum te găsesc stăpânii de animale.",
     "account_title": "Cont",
     "account_photo": "Poză de profil",

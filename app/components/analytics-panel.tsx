@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Card, inputClass } from "./form-controls";
 import { apiGet } from "@/lib/api";
 import type {
@@ -188,9 +188,14 @@ export function AnalyticsPanel({
   const days = daysProp ?? innerDays;
   const setDays = onDays ?? setInnerDays;
   const [data, setData] = useState<ListingAnalytics | null>(null);
+  const [loadedDays, setLoadedDays] = useState<RangeDays>(days);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<ReportTab>("overview");
+  const dataRef = useRef(data);
+  const loadedDaysRef = useRef(loadedDays);
+  dataRef.current = data;
+  loadedDaysRef.current = loadedDays;
 
   useEffect(() => {
     if (!locationId) return;
@@ -202,11 +207,12 @@ export function AnalyticsPanel({
   useEffect(() => {
     if (!businessId || (!locationId && !branches.length)) {
       setData(null);
+      setError("");
       return;
     }
     let cancelled = false;
     setLoading(true);
-    setError("");
+    if (dataRef.current && days !== loadedDaysRef.current) setError("");
     void (async () => {
       const user = auth.currentUser;
       if (!user) return;
@@ -217,11 +223,19 @@ export function AnalyticsPanel({
           `/businesses/${businessId}/analytics?${query.toString()}`,
           await user.getIdToken(),
         );
-        if (!cancelled) setData(row);
+        if (!cancelled) {
+          setData(row);
+          setLoadedDays(days);
+          setError("");
+        }
       } catch {
         if (!cancelled) {
-          setData(null);
-          setError(t("dashboard.analytics_error"));
+          if (dataRef.current) {
+            if (days !== loadedDaysRef.current) setDays(loadedDaysRef.current);
+            setError(t("dashboard.analytics_keep_last"));
+          } else {
+            setError(t("dashboard.analytics_error"));
+          }
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -230,7 +244,7 @@ export function AnalyticsPanel({
     return () => {
       cancelled = true;
     };
-  }, [businessId, locationId, days, branches.length, t]);
+  }, [businessId, locationId, days, branches.length, setDays, t]);
 
   if (!branches.length) {
     return (
@@ -287,10 +301,16 @@ export function AdminAnalytics() {
   const [query, setQuery] = useState("");
   const [businessId, setBusinessId] = useState("");
   const [days, setDays] = useState<RangeDays>(30);
+  const [loadedDays, setLoadedDays] = useState<RangeDays>(30);
   const [tab, setTab] = useState<ReportTab>("overview");
   const [overview, setOverview] = useState<ListingAnalytics | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [directoryError, setDirectoryError] = useState("");
+  const overviewRef = useRef(overview);
+  const loadedDaysRef = useRef(loadedDays);
+  overviewRef.current = overview;
+  loadedDaysRef.current = loadedDays;
 
   useEffect(() => {
     let cancelled = false;
@@ -302,9 +322,12 @@ export function AdminAnalytics() {
           "/admin/analytics/directory",
           await user.getIdToken(),
         );
-        if (!cancelled) setDirectory(rows);
+        if (!cancelled) {
+          setDirectory(rows);
+          setDirectoryError("");
+        }
       } catch {
-        if (!cancelled) setError(t("dashboard.analytics_error"));
+        if (!cancelled) setDirectoryError(t("dashboard.analytics_error"));
       }
     })();
     return () => {
@@ -315,6 +338,7 @@ export function AdminAnalytics() {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
+    if (overviewRef.current && days !== loadedDaysRef.current) setError("");
     void (async () => {
       const user = auth.currentUser;
       if (!user) return;
@@ -325,12 +349,17 @@ export function AdminAnalytics() {
         );
         if (!cancelled) {
           setOverview(row);
+          setLoadedDays(days);
           setError("");
         }
       } catch {
         if (!cancelled) {
-          setOverview(null);
-          setError(t("dashboard.analytics_error"));
+          if (overviewRef.current) {
+            if (days !== loadedDaysRef.current) setDays(loadedDaysRef.current);
+            setError(t("dashboard.analytics_keep_last"));
+          } else {
+            setError(t("dashboard.analytics_error"));
+          }
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -366,8 +395,12 @@ export function AdminAnalytics() {
         {t("admin.tab_analytics")}
       </h1>
       <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">{t("admin.analytics_body")}</p>
-      {directory === null && !error ? (
+      {directory === null && !directoryError ? (
         <p className="mt-8 text-sm text-muted">{t("loading")}</p>
+      ) : directoryError && !directory?.length ? (
+        <p className="mt-8 text-sm text-[#EF4444]" role="alert">
+          {directoryError}
+        </p>
       ) : directory?.length ? (
         selected ? (
           <div className="mt-6 grid gap-4">
@@ -464,17 +497,17 @@ function AnalyticsReport({
     return rows.filter((row) => row.name.toLowerCase().includes(needle));
   }, [data?.businesses, searchFilter]);
 
-  if (error) {
+  if (loading && !data) {
+    return <p className="text-sm text-muted">{t("loading")}</p>;
+  }
+  if (!data) {
+    if (!error) return null;
     return (
       <p className="text-sm text-[#EF4444]" role="alert">
         {error}
       </p>
     );
   }
-  if (loading && !data) {
-    return <p className="text-sm text-muted">{t("loading")}</p>;
-  }
-  if (!data) return null;
 
   const activeTab =
     tab === "businesses" && (!showBusinesses || !data.businesses.length) ? "overview" : tab;
@@ -493,6 +526,11 @@ function AnalyticsReport({
         days={days}
         onDays={onDays}
       />
+      {error ? (
+        <p className="rounded-2xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#B91C1C]" role="alert">
+          {error}
+        </p>
+      ) : null}
 
       {activeTab === "overview" ? (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
