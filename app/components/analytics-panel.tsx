@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Card, inputClass } from "./form-controls";
 import { apiGet } from "@/lib/api";
 import type {
@@ -65,7 +65,7 @@ function byMonthFromDays(
     .map(([key, views]) => ({ key, views }));
 }
 
-function RangeToggle({
+function RangeSelect({
   days,
   onDays,
 }: {
@@ -74,31 +74,60 @@ function RangeToggle({
 }) {
   const { t } = useI18n();
   return (
-    <div className="flex flex-wrap gap-1 rounded-2xl border border-line p-1">
-      {RANGE_OPTIONS.map((value) => (
-        <button
-          key={value}
-          type="button"
-          onClick={() => onDays(value)}
-          className={`h-9 min-w-16 rounded-xl px-3 text-sm font-medium ${
-            days === value ? "bg-brand text-white" : "text-muted hover:text-foreground"
-          }`}
-        >
-          {t(`dashboard.analytics_range_${value}`)}
-        </button>
-      ))}
-    </div>
+    <label className="block shrink-0">
+      <span className="sr-only">{t("dashboard.analytics_range")}</span>
+      <select
+        value={days}
+        onChange={(event) => onDays(Number(event.target.value) as RangeDays)}
+        className="h-10 w-full min-w-[7.5rem] rounded-2xl border border-line bg-surface px-3 text-sm font-medium text-foreground outline-none transition-colors focus:border-brand sm:w-auto"
+      >
+        {RANGE_OPTIONS.map((value) => (
+          <option key={value} value={value}>
+            {t(`dashboard.analytics_range_${value}`)}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
-function ReportTabs({
+function SearchField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <label className="block w-full max-w-[12.5rem] shrink-0 sm:w-[12.5rem]">
+      <span className="sr-only">{t("admin.analytics_search")}</span>
+      <input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={`${inputClass} mt-0 h-10`}
+        placeholder={t("admin.analytics_search_hint")}
+      />
+    </label>
+  );
+}
+
+function ReportToolbar({
   tab,
   onTab,
   showBusinesses,
+  query,
+  onQuery,
+  days,
+  onDays,
 }: {
   tab: ReportTab;
   onTab: (value: ReportTab) => void;
   showBusinesses: boolean;
+  query?: string;
+  onQuery?: (value: string) => void;
+  days?: RangeDays;
+  onDays?: (value: RangeDays) => void;
 }) {
   const { t } = useI18n();
   const items: { id: ReportTab; label: string; hidden?: boolean }[] = [
@@ -106,28 +135,38 @@ function ReportTabs({
     { id: "businesses", label: t("admin.analytics_tab_businesses"), hidden: !showBusinesses },
     { id: "activity", label: t("admin.analytics_tab_activity") },
   ];
+  const visible = items.filter((item) => !item.hidden);
+
   return (
-    <nav className="flex flex-wrap gap-1 border-b border-line" aria-label={t("admin.analytics_tabs")}>
-      {items
-        .filter((item) => !item.hidden)
-        .map((item) => {
+    <div className="flex flex-col gap-3 border-b border-line pb-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+      <nav
+        className="flex min-w-0 flex-1 flex-wrap gap-1"
+        aria-label={t("admin.analytics_tabs")}
+      >
+        {visible.map((item) => {
           const active = tab === item.id;
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => onTab(item.id)}
-              className={`h-11 px-4 text-sm font-medium ${
+              className={`h-10 shrink-0 rounded-xl px-3 text-sm font-medium transition-colors ${
                 active
-                  ? "border-b-2 border-brand text-brand"
-                  : "border-b-2 border-transparent text-muted hover:text-foreground"
+                  ? "bg-brand text-white"
+                  : "text-muted hover:bg-[#EEF3F2] hover:text-foreground"
               }`}
             >
               {item.label}
             </button>
           );
         })}
-    </nav>
+      </nav>
+
+      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+        {onQuery ? <SearchField value={query ?? ""} onChange={onQuery} /> : null}
+        {onDays && days != null ? <RangeSelect days={days} onDays={onDays} /> : null}
+      </div>
+    </div>
   );
 }
 
@@ -203,31 +242,28 @@ export function AnalyticsPanel({
 
   return (
     <section className="mt-6 grid gap-4">
-      <Card>
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-          {many ? (
-            <label className="block">
-              <span className="text-sm font-medium text-foreground">{t("dashboard.analytics_branch")}</span>
-              <select
-                value={locationId}
-                onChange={(event) => setLocationId(event.target.value)}
-                className={inputClass}
-              >
-                <option value="">{t("dashboard.analytics_all_branches")}</option>
-                {branches.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branchLabel(branch)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : (
-            <p className="text-sm text-muted">{t("dashboard.analytics_privacy")}</p>
-          )}
-          {onDays ? null : <RangeToggle days={days} onDays={setDays} />}
-        </div>
-        {many ? <p className="mt-3 text-xs leading-5 text-muted">{t("dashboard.analytics_privacy")}</p> : null}
-      </Card>
+      {many ? (
+        <Card>
+          <label className="block max-w-md">
+            <span className="text-sm font-medium text-foreground">{t("dashboard.analytics_branch")}</span>
+            <select
+              value={locationId}
+              onChange={(event) => setLocationId(event.target.value)}
+              className={inputClass}
+            >
+              <option value="">{t("dashboard.analytics_all_branches")}</option>
+              {branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {branchLabel(branch)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="mt-3 text-xs leading-5 text-muted">{t("dashboard.analytics_privacy")}</p>
+        </Card>
+      ) : (
+        <p className="text-sm text-muted">{t("dashboard.analytics_privacy")}</p>
+      )}
 
       <AnalyticsReport
         data={data}
@@ -236,6 +272,8 @@ export function AnalyticsPanel({
         locale={locale}
         tab={tab}
         onTab={setTab}
+        days={days}
+        onDays={onDays ? undefined : setDays}
         onSelectBranch={many ? setLocationId : undefined}
         showBusinesses={false}
       />
@@ -320,7 +358,7 @@ export function AdminAnalytics() {
 
   useEffect(() => {
     setTab("overview");
-  }, [businessId, days]);
+  }, [businessId]);
 
   return (
     <section>
@@ -331,68 +369,56 @@ export function AdminAnalytics() {
       {directory === null && !error ? (
         <p className="mt-8 text-sm text-muted">{t("loading")}</p>
       ) : directory?.length ? (
-        <>
-          <Card className="mt-6">
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-              <label className="block">
-                <span className="text-sm font-medium text-foreground">{t("admin.analytics_search")}</span>
-                <input
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  className={inputClass}
-                  placeholder={t("admin.analytics_search_hint")}
-                />
-              </label>
-              <RangeToggle days={days} onDays={setDays} />
-            </div>
-          </Card>
-
-          {selected ? (
-            <div className="mt-6 grid gap-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <button
-                    type="button"
-                    onClick={() => setBusinessId("")}
-                    className="text-sm font-medium text-brand"
-                  >
-                    ← {t("admin.analytics_back_all")}
-                  </button>
-                  <h2 className="mt-2 text-xl font-medium text-foreground">{selected.name}</h2>
-                </div>
+        selected ? (
+          <div className="mt-6 grid gap-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setBusinessId("")}
+                  className="text-sm font-medium text-brand"
+                >
+                  ← {t("admin.analytics_back_all")}
+                </button>
+                <h2 className="mt-2 text-xl font-medium text-foreground">{selected.name}</h2>
               </div>
-              <AnalyticsPanel
-                businessId={selected.id}
-                branches={selected.locations}
-                days={days}
-                onDays={setDays}
-              />
+              <RangeSelect days={days} onDays={setDays} />
             </div>
-          ) : (
-            <div className="mt-6 grid gap-4">
-              <AnalyticsReport
-                data={overview}
-                loading={loading}
-                error={error}
-                locale={locale}
-                tab={tab}
-                onTab={setTab}
-                onSelectBusiness={setBusinessId}
-                businessesTitle={t("admin.analytics_by_business")}
-                searchFilter={query}
-                showBusinesses
-              />
-            </div>
-          )}
-        </>
+            <AnalyticsPanel
+              businessId={selected.id}
+              branches={selected.locations}
+              days={days}
+              onDays={setDays}
+            />
+          </div>
+        ) : (
+          <div className="mt-6 grid gap-4">
+            <AnalyticsReport
+              data={overview}
+              loading={loading}
+              error={error}
+              locale={locale}
+              tab={tab}
+              onTab={setTab}
+              query={query}
+              onQuery={setQuery}
+              days={days}
+              onDays={setDays}
+              onSelectBusiness={setBusinessId}
+              businessesTitle={t("admin.analytics_by_business")}
+              searchFilter={query}
+              showBusinesses
+            />
+            {!businessId && filtered.length === 0 ? (
+              <p className="text-sm text-muted">{t("admin.analytics_none")}</p>
+            ) : null}
+          </div>
+        )
       ) : (
         <p className="mt-8 rounded-3xl border border-line bg-surface px-6 py-20 text-center text-sm text-muted">
           {t("admin.analytics_empty")}
         </p>
       )}
-      {!businessId && filtered.length === 0 && directory?.length ? (
-        <p className="mt-4 text-sm text-muted">{t("admin.analytics_none")}</p>
-      ) : null}
     </section>
   );
 }
@@ -404,6 +430,10 @@ function AnalyticsReport({
   locale,
   tab,
   onTab,
+  query,
+  onQuery,
+  days,
+  onDays,
   onSelectBranch,
   onSelectBusiness,
   businessesTitle,
@@ -416,6 +446,10 @@ function AnalyticsReport({
   locale: string;
   tab: ReportTab;
   onTab: (value: ReportTab) => void;
+  query?: string;
+  onQuery?: (value: string) => void;
+  days?: RangeDays;
+  onDays?: (value: RangeDays) => void;
   onSelectBranch?: (id: string) => void;
   onSelectBusiness?: (id: string) => void;
   businessesTitle?: string;
@@ -444,13 +478,20 @@ function AnalyticsReport({
 
   const activeTab =
     tab === "businesses" && (!showBusinesses || !data.businesses.length) ? "overview" : tab;
+  const monthRows = byMonthFromDays(data.by_day);
+  const dayTotal = data.by_day.reduce((sum, row) => sum + row.views, 0);
+  const hourTotal = data.by_hour.reduce((sum, row) => sum + row.views, 0);
 
   return (
     <>
-      <ReportTabs
+      <ReportToolbar
         tab={activeTab}
         onTab={onTab}
         showBusinesses={showBusinesses && data.businesses.length > 0}
+        query={query}
+        onQuery={onQuery}
+        days={days}
+        onDays={onDays}
       />
 
       {activeTab === "overview" ? (
@@ -489,75 +530,200 @@ function AnalyticsReport({
             />
           ) : null}
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <h3 className="text-sm font-medium text-foreground">{t("dashboard.analytics_busy")}</h3>
-              <p className="mt-1 text-xs text-muted">{t("admin.analytics_busy_hint")}</p>
+          <div className="grid gap-4 xl:grid-cols-2">
+            <ChartCard
+              title={t("dashboard.analytics_busy")}
+              hint={t("admin.analytics_busy_hint")}
+              totalLabel={t("dashboard.analytics_views")}
+              total={data.busy_hours.reduce((sum, row) => sum + row.views, 0)}
+              locale={locale}
+            >
               {data.busy_hours.length ? (
-                <ul className="mt-4 grid gap-2">
+                <ul className="grid gap-3">
                   {data.busy_hours.map((slot) => (
-                    <li
-                      key={slot.hour}
-                      className="flex items-center justify-between gap-3 rounded-2xl bg-[#EEF3F2] px-4 py-3 text-sm"
-                    >
-                      <span className="font-medium text-foreground">{hourRange(slot.hour)}</span>
-                      <span className="tabular-nums text-muted">
-                        {slot.views.toLocaleString(locale)} · {Math.round(slot.share * 100)}%
-                      </span>
+                    <li key={slot.hour} className="grid gap-1.5">
+                      <div className="flex items-baseline justify-between gap-3 text-sm">
+                        <span className="font-medium text-foreground">{hourRange(slot.hour)}</span>
+                        <span className="tabular-nums text-muted">
+                          {slot.views.toLocaleString(locale)} · {Math.round(slot.share * 100)}%
+                        </span>
+                      </div>
+                      <div className="h-2 overflow-hidden rounded-full bg-[#EEF3F2]">
+                        <div
+                          className="h-full rounded-full bg-brand"
+                          style={{ width: `${Math.max(4, Math.round(slot.share * 100))}%` }}
+                        />
+                      </div>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="mt-3 text-sm text-muted">{t("dashboard.analytics_busy_empty")}</p>
+                <EmptyChart message={t("dashboard.analytics_busy_empty")} />
               )}
-            </Card>
+            </ChartCard>
 
-            <Card>
-              <h3 className="text-sm font-medium text-foreground">{t("dashboard.analytics_by_hour")}</h3>
-              <p className="mt-1 text-xs text-muted">{t("admin.analytics_hour_hint")}</p>
-              <BarRow
+            <ChartCard
+              title={t("dashboard.analytics_by_hour")}
+              hint={t("admin.analytics_hour_hint")}
+              totalLabel={t("dashboard.analytics_views")}
+              total={hourTotal}
+              locale={locale}
+            >
+              <MetricBars
                 items={data.by_hour.map((row) => ({
                   key: String(row.hour),
                   label: hourLabel(row.hour),
                   value: row.views,
                   highlight: data.busy_hours.some((slot) => slot.hour === row.hour),
                 }))}
-                dense
+                locale={locale}
                 empty={t("dashboard.analytics_empty")}
+                maxVisible={12}
               />
-            </Card>
+            </ChartCard>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <h3 className="text-sm font-medium text-foreground">{t("dashboard.analytics_by_day")}</h3>
-              <p className="mt-1 text-xs text-muted">{t("admin.analytics_day_hint")}</p>
-              <BarRow
+          <div className="grid gap-4 xl:grid-cols-2">
+            <ChartCard
+              title={t("dashboard.analytics_by_day")}
+              hint={t("admin.analytics_day_hint")}
+              totalLabel={t("dashboard.analytics_views")}
+              total={dayTotal}
+              locale={locale}
+            >
+              <MetricBars
                 items={data.by_day.map((row) => ({
                   key: row.date,
                   label: formatDay(row.date, locale),
                   value: row.views,
                 }))}
+                locale={locale}
                 empty={t("dashboard.analytics_empty")}
+                reverse
               />
-            </Card>
+            </ChartCard>
 
-            <Card>
-              <h3 className="text-sm font-medium text-foreground">{t("dashboard.analytics_by_month")}</h3>
-              <p className="mt-1 text-xs text-muted">{t("admin.analytics_month_hint")}</p>
-              <BarRow
-                items={byMonthFromDays(data.by_day).map((row) => ({
+            <ChartCard
+              title={t("dashboard.analytics_by_month")}
+              hint={t("admin.analytics_month_hint")}
+              totalLabel={t("dashboard.analytics_views")}
+              total={monthRows.reduce((sum, row) => sum + row.views, 0)}
+              locale={locale}
+            >
+              <MetricBars
+                items={monthRows.map((row) => ({
                   key: row.key,
                   label: formatMonth(row.key, locale),
                   value: row.views,
                 }))}
+                locale={locale}
                 empty={t("dashboard.analytics_empty")}
               />
-            </Card>
+            </ChartCard>
           </div>
         </div>
       ) : null}
     </>
+  );
+}
+
+function ChartCard({
+  title,
+  hint,
+  total,
+  totalLabel,
+  locale,
+  children,
+}: {
+  title: string;
+  hint: string;
+  total: number;
+  totalLabel: string;
+  locale: string;
+  children: ReactNode;
+}) {
+  return (
+    <Card>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-sm font-medium text-foreground">{title}</h3>
+          <p className="mt-1 text-xs text-muted">{hint}</p>
+        </div>
+        <div className="rounded-2xl bg-[#EEF3F2] px-3 py-2 text-end">
+          <p className="text-[11px] uppercase tracking-wide text-muted">{totalLabel}</p>
+          <p className="mt-0.5 text-lg font-medium tabular-nums leading-none text-foreground">
+            {total.toLocaleString(locale)}
+          </p>
+        </div>
+      </div>
+      <div className="mt-4">{children}</div>
+    </Card>
+  );
+}
+
+function EmptyChart({ message }: { message: string }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
+      {message}
+    </div>
+  );
+}
+
+function MetricBars({
+  items,
+  locale,
+  empty,
+  reverse,
+  maxVisible,
+}: {
+  items: { key: string; label: string; value: number; highlight?: boolean }[];
+  locale: string;
+  empty: string;
+  reverse?: boolean;
+  maxVisible?: number;
+}) {
+  const { t } = useI18n();
+  const max = Math.max(0, ...items.map((item) => item.value));
+  if (!max) {
+    return <EmptyChart message={empty} />;
+  }
+
+  const ranked = [...items].sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
+  const base = reverse ? [...items].reverse() : items;
+  const withData = base.filter((item) => item.value > 0);
+  const source = withData.length ? withData : base;
+  const visible =
+    maxVisible && source.length > maxVisible ? ranked.slice(0, maxVisible) : source;
+  const hidden = Math.max(0, source.length - visible.length);
+
+  return (
+    <div className="grid max-h-80 gap-2.5 overflow-y-auto pe-1">
+      {visible.map((item) => {
+        const width = Math.max(6, Math.round((item.value / max) * 100));
+        return (
+          <div
+            key={item.key}
+            className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3 sm:grid-cols-[5.5rem_minmax(0,1fr)_3.5rem]"
+          >
+            <span className="truncate text-xs font-medium text-foreground sm:text-sm">{item.label}</span>
+            <div className="h-2.5 overflow-hidden rounded-full bg-[#EEF3F2]">
+              <div
+                className={`h-full rounded-full ${item.highlight ? "bg-brand" : "bg-[#7EB6AB]"}`}
+                style={{ width: `${width}%` }}
+              />
+            </div>
+            <span className="text-end text-xs tabular-nums text-foreground sm:text-sm">
+              {item.value.toLocaleString(locale)}
+            </span>
+          </div>
+        );
+      })}
+      {hidden > 0 ? (
+        <p className="pt-1 text-xs text-muted">
+          {t("admin.analytics_more_hours", { count: hidden })}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -710,42 +876,6 @@ function Stat({ label, value, locale }: { label: string; value: number; locale: 
       <p className="text-sm text-muted">{label}</p>
       <p className="mt-2 text-3xl font-medium leading-none text-foreground">{value.toLocaleString(locale)}</p>
     </Card>
-  );
-}
-
-function BarRow({
-  items,
-  empty,
-  dense,
-}: {
-  items: { key: string; label: string; value: number; highlight?: boolean }[];
-  empty: string;
-  dense?: boolean;
-}) {
-  const max = Math.max(0, ...items.map((item) => item.value));
-  if (!max) {
-    return <p className="mt-3 text-sm text-muted">{empty}</p>;
-  }
-  return (
-    <div className={`mt-4 flex items-end gap-1 ${dense ? "h-28" : "h-36"}`}>
-      {items.map((item) => {
-        const height = Math.max(item.value > 0 ? 6 : 2, Math.round((item.value / max) * 100));
-        return (
-          <div key={item.key} className="flex min-w-0 flex-1 flex-col items-center justify-end gap-1">
-            <div
-              title={`${item.label}: ${item.value}`}
-              className={`w-full max-w-6 rounded-t-md ${item.highlight ? "bg-brand" : "bg-[#B7D4CE]"}`}
-              style={{ height: `${height}%` }}
-            />
-            {!dense || item.key === "0" || Number(item.key) % 3 === 0 ? (
-              <span className="max-w-full truncate text-[10px] text-muted">{item.label}</span>
-            ) : (
-              <span className="h-3" />
-            )}
-          </div>
-        );
-      })}
-    </div>
   );
 }
 
