@@ -259,7 +259,12 @@
     "role_branch_owner": "בעל סניף",
     "team": "צוות",
     "invite_branch_owner": "הזמנת בעל סניף",
-    "invite_sent_branch": "ההזמנה נשלחה. הם יהיו בעלי הסניף אחרי שיאשרו."
+    "invite_sent_branch": "ההזמנה נשלחה. הם יהיו בעלי הסניף אחרי שיאשרו.",
+    "record": "כרטיס עסק",
+    "tab_record": "כרטיס",
+    "tab_photos": "תמונות",
+    "detail_tabs": "מדורי העסק",
+    "tab_history": "היסטוריה"
   },
   "done": "סיום",
   "saving": "שומר…",

@@ -31,6 +31,8 @@ type PlaceReview = {
   created_at: string;
 };
 
+type DetailTab = "record" | "photos" | "branches" | "reviews" | "team" | "history";
+
 export default function AdminBusinessPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
@@ -55,6 +57,7 @@ export default function AdminBusinessPage() {
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectNote, setRejectNote] = useState("");
   const [deciding, setDeciding] = useState(false);
+  const [tab, setTab] = useState<DetailTab>("record");
 
   const load = useCallback(async () => {
     const user = auth.currentUser;
@@ -271,40 +274,24 @@ export default function AdminBusinessPage() {
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link href={branchHref(business)} className={secondaryButton}>
-            + {t("dashboard.add_branch")}
-          </Link>
-          <ActionMenu label={t("admin.more_actions")}>
-            {(close) => (
-              <>
-                <VisibilityControl business={business} onChanged={setBusiness} variant="menuItem" onDone={close} />
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={() => {
-                    setEditing((value) => !value);
-                    close();
-                  }}
-                  className={menuItemClass}
-                >
-                  {editing ? t("done") : t("dashboard.edit_business")}
-                </button>
-                {business.locations.map((branch) => (
-                  <Link key={branch.id} href={branchHref(business, branch)} role="menuitem" onClick={close} className={menuItemClass}>
-                    {t("branch.edit")}
-                    {branch.address ? ` · ${branch.address}` : ""}
-                  </Link>
-                ))}
-                {contact ? (
-                  <a href={`mailto:${contact}?subject=${encodeURIComponent(business.name)}`} role="menuitem" onClick={close} className={menuItemClass}>
-                    {t("admin.email_owner")}
-                  </a>
-                ) : null}
-              </>
-            )}
-          </ActionMenu>
-        </div>
+        <ActionMenu label={t("admin.more_actions")}>
+          {(close) => (
+            <>
+              <VisibilityControl business={business} onChanged={setBusiness} variant="menuItem" onDone={close} />
+              {business.locations.map((branch) => (
+                <Link key={branch.id} href={branchHref(business, branch)} role="menuitem" onClick={close} className={menuItemClass}>
+                  {t("branch.edit")}
+                  {branch.address ? ` · ${branch.address}` : ""}
+                </Link>
+              ))}
+              {contact ? (
+                <a href={`mailto:${contact}?subject=${encodeURIComponent(business.name)}`} role="menuitem" onClick={close} className={menuItemClass}>
+                  {t("admin.email_owner")}
+                </a>
+              ) : null}
+            </>
+          )}
+        </ActionMenu>
       </div>
 
       {error ? (
@@ -324,260 +311,329 @@ export default function AdminBusinessPage() {
         </div>
       ) : null}
 
-      {editing ? (
+      <nav className="mt-8 flex flex-wrap gap-1 border-b border-line" aria-label={t("admin.detail_tabs")}>
+        {(
+          [
+            { id: "record" as const, label: t("admin.tab_record") },
+            { id: "photos" as const, label: t("admin.tab_photos") },
+            { id: "branches" as const, label: t("dashboard.tab_branches") },
+            { id: "reviews" as const, label: t("dashboard.tab_reviews") },
+            { id: "team" as const, label: t("admin.team") },
+            { id: "history" as const, label: t("admin.tab_history") },
+          ] as const
+        ).map((item) => {
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                setTab(item.id);
+                if (item.id !== "record") setEditing(false);
+              }}
+              className={`h-11 px-4 text-sm font-medium ${
+                active ? "border-b-2 border-brand text-brand" : "border-b-2 border-transparent text-muted hover:text-foreground"
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </nav>
+
+      {tab === "record" ? (
         <section className="mt-6 rounded-3xl border border-line bg-surface p-5 sm:p-6">
-          <BusinessEditor business={business} scope="admin" onChanged={setBusiness} onClose={() => setEditing(false)} />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-medium text-foreground">{t("admin.record")}</h2>
+            <button
+              type="button"
+              onClick={() => setEditing((value) => !value)}
+              className={secondaryButton}
+            >
+              {editing ? t("done") : t("dashboard.edit_business")}
+            </button>
+          </div>
+          {editing ? (
+            <div className="mt-5 border-t border-line pt-5">
+              <BusinessEditor business={business} scope="admin" onChanged={setBusiness} onClose={() => setEditing(false)} />
+            </div>
+          ) : (
+            <>
+              <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+                <Fact label={t("admin.field_id")}>{business.id}</Fact>
+                <Fact label={t("business.name")}>{business.name}</Fact>
+                <Fact label={t("admin.status_filter")}>
+                  <BusinessPillView status={business.status} visible={business.visible !== false} />
+                </Fact>
+                <Fact label={t("admin.in_app")}>{business.visible === false ? t("admin.hidden_from_app") : t("admin.visible_in_app")}</Fact>
+                <Fact label={t("admin.owner")}>{business.owned ? business.owner_email || t("admin.owned") : t("admin.not_owned")}</Fact>
+                <Fact label={t("admin.owner_uid")}>{business.owner_uid || "—"}</Fact>
+                <Fact label={t("business.email")}>{business.email || "—"}</Fact>
+                <Fact label={t("business.phones")}>
+                  <PhoneLinks phones={business.phone} />
+                </Fact>
+                <Fact label={t("business.website")}>
+                  {business.website ? (
+                    <a href={business.website} target="_blank" rel="noreferrer" className="break-all text-brand">
+                      {business.website}
+                    </a>
+                  ) : (
+                    "—"
+                  )}
+                </Fact>
+                <Fact label={t("business.instagram")}>
+                  {business.instagram ? <InstagramHandle value={business.instagram} /> : "—"}
+                </Fact>
+                <Fact label={t("business.city")}>{business.city || "—"}</Fact>
+                <Fact label={t("business.address")}>{business.address || "—"}</Fact>
+                <Fact label={t("business.timezone")}>{business.timezone}</Fact>
+                <Fact label={t("business.language")}>{t(`languages.${business.locale}`)}</Fact>
+                <Fact label={t("business.category")}>
+                  {business.categories.length
+                    ? business.categories.map((item) => t(`categories.${item}`)).join(" · ")
+                    : business.category
+                      ? t(`categories.${business.category}`)
+                      : t("business.no_services_yet")}
+                </Fact>
+                <Fact label={t("admin.onboarding_step")}>{business.onboarding_step}</Fact>
+                <Fact label={t("admin.created_at")}>{stamp(business.created_at)}</Fact>
+                <Fact label={t("admin.updated_at")}>{stamp(business.updated_at)}</Fact>
+                <Fact label={t("admin.submitted_at")}>{stamp(business.submitted_at)}</Fact>
+                <Fact label={t("admin.reviewed_at")}>{stamp(business.reviewed_at)}</Fact>
+                <Fact label={t("admin.coordinates")}>
+                  {business.location
+                    ? `${business.location.coordinates[1].toFixed(6)}, ${business.location.coordinates[0].toFixed(6)}`
+                    : "—"}
+                </Fact>
+                <Fact label={t("admin.avg_rating")}>{rating != null ? `${rating} / 5` : "—"}</Fact>
+                <Fact label={t("dashboard.tab_reviews")}>{reviews ? String(reviews.length) : t("loading")}</Fact>
+                <Fact label={t("business.logo")}>{business.photo || "—"}</Fact>
+                {business.rejection_reason ? (
+                  <div className="sm:col-span-2">
+                    <Fact label={t("admin.reason")}>{business.rejection_reason}</Fact>
+                  </div>
+                ) : null}
+                {business.description ? (
+                  <div className="sm:col-span-2">
+                    <Fact label={t("business.description")}>
+                      <span className="whitespace-pre-line">{business.description}</span>
+                    </Fact>
+                  </div>
+                ) : null}
+                <Fact label={t("business.hours")}>
+                  <HoursSummary hours={business.opening_hours} />
+                </Fact>
+              </dl>
+              {Object.keys(business.field_errors).length ? (
+                <NoteList title={t("dashboard.fix_these")} items={business.field_errors} danger />
+              ) : null}
+              {Object.keys(business.admin_notes).length ? (
+                <NoteList title={t("admin.business_notes")} items={business.admin_notes} />
+              ) : null}
+              <div className="mt-8 flex justify-end border-t border-line pt-5">
+                <button type="button" onClick={() => setDeleteOpen(true)} disabled={deleting} className={dangerButton}>
+                  {t("dashboard.delete")}
+                </button>
+              </div>
+            </>
+          )}
         </section>
       ) : null}
 
-      <section className="mt-6 rounded-3xl border border-line bg-surface p-5 sm:p-6">
-        <h2 className="text-lg font-medium text-foreground">{t("admin.record")}</h2>
-        <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Fact label={t("admin.field_id")}>{business.id}</Fact>
-          <Fact label={t("business.name")}>{business.name}</Fact>
-          <Fact label={t("admin.status_filter")}>
-            <BusinessPillView status={business.status} visible={business.visible !== false} />
-          </Fact>
-          <Fact label={t("admin.in_app")}>{business.visible === false ? t("admin.hidden_from_app") : t("admin.visible_in_app")}</Fact>
-          <Fact label={t("admin.owner")}>{business.owned ? business.owner_email || t("admin.owned") : t("admin.not_owned")}</Fact>
-          <Fact label={t("admin.owner_uid")}>{business.owner_uid || "—"}</Fact>
-          <Fact label={t("business.email")}>{business.email || "—"}</Fact>
-          <Fact label={t("business.phones")}>
-            <PhoneLinks phones={business.phone} />
-          </Fact>
-          <Fact label={t("business.website")}>
-            {business.website ? (
-              <a href={business.website} target="_blank" rel="noreferrer" className="break-all text-brand">
-                {business.website}
-              </a>
-            ) : (
-              "—"
-            )}
-          </Fact>
-          <Fact label={t("business.instagram")}>
-            {business.instagram ? <InstagramHandle value={business.instagram} /> : "—"}
-          </Fact>
-          <Fact label={t("business.city")}>{business.city || "—"}</Fact>
-          <Fact label={t("business.address")}>{business.address || "—"}</Fact>
-          <Fact label={t("business.timezone")}>{business.timezone}</Fact>
-          <Fact label={t("business.language")}>{t(`languages.${business.locale}`)}</Fact>
-          <Fact label={t("business.category")}>
-            {business.categories.length
-              ? business.categories.map((item) => t(`categories.${item}`)).join(" · ")
-              : business.category
-                ? t(`categories.${business.category}`)
-                : t("business.no_services_yet")}
-          </Fact>
-          <Fact label={t("admin.onboarding_step")}>{business.onboarding_step}</Fact>
-          <Fact label={t("admin.created_at")}>{stamp(business.created_at)}</Fact>
-          <Fact label={t("admin.updated_at")}>{stamp(business.updated_at)}</Fact>
-          <Fact label={t("admin.submitted_at")}>{stamp(business.submitted_at)}</Fact>
-          <Fact label={t("admin.reviewed_at")}>{stamp(business.reviewed_at)}</Fact>
-          <Fact label={t("admin.coordinates")}>
-            {business.location
-              ? `${business.location.coordinates[1].toFixed(6)}, ${business.location.coordinates[0].toFixed(6)}`
-              : "—"}
-          </Fact>
-          <Fact label={t("admin.avg_rating")}>{rating != null ? `${rating} / 5` : "—"}</Fact>
-          <Fact label={t("dashboard.tab_reviews")}>{reviews ? String(reviews.length) : t("loading")}</Fact>
-          <Fact label={t("business.logo")}>{business.photo || "—"}</Fact>
-          {business.rejection_reason ? (
-            <div className="sm:col-span-2">
-              <Fact label={t("admin.reason")}>{business.rejection_reason}</Fact>
-            </div>
-          ) : null}
-          {business.description ? (
-            <div className="sm:col-span-2">
-              <Fact label={t("business.description")}>
-                <span className="whitespace-pre-line">{business.description}</span>
-              </Fact>
-            </div>
-          ) : null}
-          <Fact label={t("business.hours")}>
-            <HoursSummary hours={business.opening_hours} />
-          </Fact>
-        </dl>
-        {Object.keys(business.field_errors).length ? (
-          <NoteList title={t("dashboard.fix_these")} items={business.field_errors} danger />
-        ) : null}
-        {Object.keys(business.admin_notes).length ? (
-          <NoteList title={t("admin.business_notes")} items={business.admin_notes} />
-        ) : null}
-      </section>
-
-      <section className="mt-6 rounded-3xl border border-line bg-surface p-5 sm:p-6">
-        <h2 className="text-lg font-medium text-foreground">{t("business.photos")}</h2>
-        {photos.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">{t("admin.no_photos")}</p>
-        ) : (
-          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {photos.map((url) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={url} src={url} alt="" className="h-28 w-full rounded-2xl object-cover sm:h-36" />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="mt-6 rounded-3xl border border-line bg-surface p-5 sm:p-6">
-        <h2 className="text-lg font-medium text-foreground">
-          {t("dashboard.branches")} · {t("admin.branch_count", { n: business.locations.length })}
-        </h2>
-        {business.locations.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">{t("dashboard.no_branches")}</p>
-        ) : (
-          <ul className="mt-4 grid gap-4">
-            {business.locations.map((branch) => (
-              <li key={branch.id}>
-                <BranchRecord branch={branch} href={branchHref(business, branch)} stamp={stamp} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="mt-6 rounded-3xl border border-line bg-surface p-5 sm:p-6">
-        <h2 className="text-lg font-medium text-foreground">{t("dashboard.tab_reviews")}</h2>
-        {reviews === null ? (
-          <p className="mt-3 text-sm text-muted">{t("loading")}</p>
-        ) : reviews.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">{t("dashboard.reviews_empty")}</p>
-        ) : (
-          <ul className="mt-4 grid gap-3">
-            {reviews.map((review) => (
-              <li key={review.id} className="rounded-2xl border border-line bg-background p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-foreground">{review.author_name || t("admin.owner")}</p>
-                  <p className="text-sm text-muted">
-                    {review.rating}/5 · {stamp(review.created_at)}
-                  </p>
-                </div>
-                {review.comment ? <p className="mt-2 whitespace-pre-line text-sm text-foreground">{review.comment}</p> : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <section className="mt-6 rounded-3xl border border-line bg-surface p-5 sm:p-6">
-        <h2 className="text-lg font-medium text-foreground">{t("admin.team")}</h2>
-        <div className="mt-4">
-          <TeamRoster
-            business={business}
-            canManage
-            framed={false}
-            onFire={setFireMember}
-            onCancelInvite={(invitation) => void cancelInvite(invitation)}
-          />
-        </div>
-        {business.locations.length > 0 ? (
-          <form
-            className="mt-6 grid gap-3 border-t border-line pt-5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void sendBranchInvite();
-            }}
-          >
-            <h3 className="text-sm font-medium text-foreground">{t("admin.invite_branch_owner")}</h3>
-            <label className="block text-sm font-medium text-foreground">
-              {t("dashboard.invite_to_branch")}
-              <select
-                required
-                value={branchInviteLocation || business.locations[0]?.id || ""}
-                onChange={(event) => setBranchInviteLocation(event.target.value)}
-                className={inputClass}
-              >
-                {business.locations.map((branch) => (
-                  <option key={branch.id} value={branch.id}>
-                    {branch.address}
-                    {branch.city ? ` · ${branch.city}` : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm font-medium text-foreground">
-              {t("dashboard.invite_their_email")}
-              <input
-                type="email"
-                required
-                value={branchInviteEmail}
-                onChange={(event) => setBranchInviteEmail(event.target.value)}
-                className={inputClass}
-              />
-            </label>
-            {branchInviteNotice ? <p className="text-sm text-brand">{branchInviteNotice}</p> : null}
-            <div>
-              <button type="submit" disabled={branchInviting} className={secondaryButton}>
-                {t("admin.send_invite")}
-              </button>
-            </div>
-          </form>
-        ) : null}
-      </section>
-
-      <section className="mt-6 rounded-3xl border border-line bg-surface p-5 sm:p-6">
-        <h2 className="text-lg font-medium text-foreground">{t("admin.invite_owner")}</h2>
-        <form
-          className="mt-4 grid gap-3"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void sendInvite();
-          }}
-        >
-          <label className="block text-sm text-muted">
-            {t("admin.invite_email")}
-            <input type="email" required value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} className={inputClass} />
-          </label>
-          {inviteNotice ? <p className="text-sm text-brand">{inviteNotice}</p> : null}
-          <div>
-            <button type="submit" disabled={inviting} className={secondaryButton}>
-              {t("admin.send_invite")}
+      {tab === "photos" ? (
+        <section className="mt-6 rounded-3xl border border-line bg-surface p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-medium text-foreground">{t("business.photos")}</h2>
+            <button
+              type="button"
+              onClick={() => {
+                setTab("record");
+                setEditing(true);
+              }}
+              className={secondaryButton}
+            >
+              {t("dashboard.edit_business")}
             </button>
           </div>
-        </form>
-        {business.invitations.length > 0 ? (
-          <ul className="mt-4 grid gap-2">
-            {business.invitations.map((invitation) => (
-              <li key={invitation.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span className="text-foreground">
-                  {invitation.email} · {t(`admin.role_${invitation.role}`)}
-                  {invitation.location_address ? ` · ${invitation.location_address}` : ""}
-                </span>
-                <span className="text-muted">{t(`admin.${invitation.status}`)}</span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </section>
+          {photos.length === 0 ? (
+            <p className="mt-3 text-sm text-muted">{t("admin.no_photos")}</p>
+          ) : (
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {photos.map((url) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img key={url} src={url} alt="" className="h-28 w-full rounded-2xl object-cover sm:h-36" />
+              ))}
+            </div>
+          )}
+        </section>
+      ) : null}
 
-      <section className="mt-6 rounded-3xl border border-line bg-surface p-5 sm:p-6">
-        <h2 className="text-lg font-medium text-foreground">{t("admin.tab_history")}</h2>
-        {events === null ? (
-          <p className="mt-3 text-sm text-muted">{t("loading")}</p>
-        ) : events.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">{t("admin.no_events")}</p>
-        ) : (
-          <ul className="mt-4 grid gap-2">
-            {events.map((event) => (
-              <li key={event.id} className="rounded-2xl border border-line bg-background px-4 py-3 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-medium text-foreground">{event.kind.replace(/_/g, " ")}</p>
-                  <p className="text-muted">{stamp(event.created_at)}</p>
-                </div>
-                <p className="mt-1 text-muted">
-                  {[event.actor_email, event.address, event.message].filter(Boolean).join(" · ") || "—"}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {tab === "branches" ? (
+        <section className="mt-6 rounded-3xl border border-line bg-surface p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-medium text-foreground">
+              {t("dashboard.branches")} · {t("admin.branch_count", { n: business.locations.length })}
+            </h2>
+            <Link href={branchHref(business)} className={secondaryButton}>
+              + {t("dashboard.add_branch")}
+            </Link>
+          </div>
+          {business.locations.length === 0 ? (
+            <p className="mt-3 text-sm text-muted">{t("dashboard.no_branches")}</p>
+          ) : (
+            <ul className="mt-4 grid gap-4">
+              {business.locations.map((branch) => (
+                <li key={branch.id}>
+                  <BranchRecord branch={branch} href={branchHref(business, branch)} stamp={stamp} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
 
-      <div className="mt-6 flex justify-end">
-        <button type="button" onClick={() => setDeleteOpen(true)} disabled={deleting} className={dangerButton}>
-          {t("dashboard.delete")}
-        </button>
-      </div>
+      {tab === "reviews" ? (
+        <section className="mt-6 rounded-3xl border border-line bg-surface p-5 sm:p-6">
+          <h2 className="text-lg font-medium text-foreground">{t("dashboard.tab_reviews")}</h2>
+          {reviews === null ? (
+            <p className="mt-3 text-sm text-muted">{t("loading")}</p>
+          ) : reviews.length === 0 ? (
+            <p className="mt-3 text-sm text-muted">{t("dashboard.reviews_empty")}</p>
+          ) : (
+            <ul className="mt-4 grid gap-3">
+              {reviews.map((review) => (
+                <li key={review.id} className="rounded-2xl border border-line bg-background p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-sm font-medium text-foreground">{review.author_name || t("admin.owner")}</p>
+                    <p className="text-sm text-muted">
+                      {review.rating}/5 · {stamp(review.created_at)}
+                    </p>
+                  </div>
+                  {review.comment ? <p className="mt-2 whitespace-pre-line text-sm text-foreground">{review.comment}</p> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
+
+      {tab === "team" ? (
+        <section className="mt-6 rounded-3xl border border-line bg-surface p-5 sm:p-6">
+          <h2 className="text-lg font-medium text-foreground">{t("admin.team")}</h2>
+          <div className="mt-4">
+            <TeamRoster
+              business={business}
+              canManage
+              framed={false}
+              onFire={setFireMember}
+              onCancelInvite={(invitation) => void cancelInvite(invitation)}
+            />
+          </div>
+          {business.locations.length > 0 ? (
+            <form
+              className="mt-6 grid gap-3 border-t border-line pt-5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void sendBranchInvite();
+              }}
+            >
+              <h3 className="text-sm font-medium text-foreground">{t("admin.invite_branch_owner")}</h3>
+              <label className="block text-sm font-medium text-foreground">
+                {t("dashboard.invite_to_branch")}
+                <select
+                  required
+                  value={branchInviteLocation || business.locations[0]?.id || ""}
+                  onChange={(event) => setBranchInviteLocation(event.target.value)}
+                  className={inputClass}
+                >
+                  {business.locations.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.address}
+                      {branch.city ? ` · ${branch.city}` : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block text-sm font-medium text-foreground">
+                {t("dashboard.invite_their_email")}
+                <input
+                  type="email"
+                  required
+                  value={branchInviteEmail}
+                  onChange={(event) => setBranchInviteEmail(event.target.value)}
+                  className={inputClass}
+                />
+              </label>
+              {branchInviteNotice ? <p className="text-sm text-brand">{branchInviteNotice}</p> : null}
+              <div>
+                <button type="submit" disabled={branchInviting} className={secondaryButton}>
+                  {t("admin.send_invite")}
+                </button>
+              </div>
+            </form>
+          ) : null}
+
+          <div className="mt-8 grid gap-3 border-t border-line pt-5">
+            <h3 className="text-sm font-medium text-foreground">{t("admin.invite_owner")}</h3>
+            <form
+              className="grid gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void sendInvite();
+              }}
+            >
+              <label className="block text-sm text-muted">
+                {t("admin.invite_email")}
+                <input type="email" required value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} className={inputClass} />
+              </label>
+              {inviteNotice ? <p className="text-sm text-brand">{inviteNotice}</p> : null}
+              <div>
+                <button type="submit" disabled={inviting} className={secondaryButton}>
+                  {t("admin.send_invite")}
+                </button>
+              </div>
+            </form>
+            {business.invitations.length > 0 ? (
+              <ul className="mt-2 grid gap-2">
+                {business.invitations.map((invitation) => (
+                  <li key={invitation.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span className="text-foreground">
+                      {invitation.email} · {t(`admin.role_${invitation.role}`)}
+                      {invitation.location_address ? ` · ${invitation.location_address}` : ""}
+                    </span>
+                    <span className="text-muted">{t(`admin.${invitation.status}`)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
+
+      {tab === "history" ? (
+        <section className="mt-6 rounded-3xl border border-line bg-surface p-5 sm:p-6">
+          <h2 className="text-lg font-medium text-foreground">{t("admin.tab_history")}</h2>
+          {events === null ? (
+            <p className="mt-3 text-sm text-muted">{t("loading")}</p>
+          ) : events.length === 0 ? (
+            <p className="mt-3 text-sm text-muted">{t("admin.no_events")}</p>
+          ) : (
+            <ul className="mt-4 grid gap-2">
+              {events.map((event) => (
+                <li key={event.id} className="rounded-2xl border border-line bg-background px-4 py-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="font-medium text-foreground">{event.kind.replace(/_/g, " ")}</p>
+                    <p className="text-muted">{stamp(event.created_at)}</p>
+                  </div>
+                  <p className="mt-1 text-muted">
+                    {[event.actor_email, event.address, event.message].filter(Boolean).join(" · ") || "—"}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : null}
       <ConfirmModal
         open={Boolean(fireMember)}
         title={t("dashboard.fire_title")}
