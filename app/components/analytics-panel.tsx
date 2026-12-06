@@ -13,7 +13,11 @@ import { auth } from "@/lib/firebase";
 import { useI18n } from "@/lib/i18n";
 
 type BranchChoice = { id: string; address: string; city: string };
-type RangeDays = 7 | 30;
+type RangeDays = 1 | 7 | 30 | 365;
+type ReportTab = "overview" | "businesses" | "activity";
+
+const PAGE_SIZE = 10;
+const RANGE_OPTIONS: RangeDays[] = [1, 7, 30, 365];
 
 function branchLabel(branch: BranchChoice): string {
   const line = [branch.address, branch.city].filter(Boolean).join(", ");
@@ -38,6 +42,29 @@ function formatDay(date: string, locale: string): string {
   });
 }
 
+function formatMonth(key: string, locale: string): string {
+  const [year, month] = key.split("-").map(Number);
+  if (!year || !month) return key;
+  return new Date(year, month - 1, 1).toLocaleDateString(locale, {
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function byMonthFromDays(
+  days: { date: string; views: number }[],
+): { key: string; views: number }[] {
+  const buckets = new Map<string, number>();
+  for (const row of days) {
+    const key = row.date.slice(0, 7);
+    if (key.length !== 7) continue;
+    buckets.set(key, (buckets.get(key) ?? 0) + row.views);
+  }
+  return [...buckets.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, views]) => ({ key, views }));
+}
+
 function RangeToggle({
   days,
   onDays,
@@ -47,13 +74,13 @@ function RangeToggle({
 }) {
   const { t } = useI18n();
   return (
-    <div className="flex h-11 rounded-2xl border border-line p-1">
-      {([7, 30] as const).map((value) => (
+    <div className="flex flex-wrap gap-1 rounded-2xl border border-line p-1">
+      {RANGE_OPTIONS.map((value) => (
         <button
           key={value}
           type="button"
           onClick={() => onDays(value)}
-          className={`h-full min-w-16 rounded-xl px-3 text-sm font-medium ${
+          className={`h-9 min-w-16 rounded-xl px-3 text-sm font-medium ${
             days === value ? "bg-brand text-white" : "text-muted hover:text-foreground"
           }`}
         >
@@ -61,6 +88,46 @@ function RangeToggle({
         </button>
       ))}
     </div>
+  );
+}
+
+function ReportTabs({
+  tab,
+  onTab,
+  showBusinesses,
+}: {
+  tab: ReportTab;
+  onTab: (value: ReportTab) => void;
+  showBusinesses: boolean;
+}) {
+  const { t } = useI18n();
+  const items: { id: ReportTab; label: string; hidden?: boolean }[] = [
+    { id: "overview", label: t("admin.analytics_tab_overview") },
+    { id: "businesses", label: t("admin.analytics_tab_businesses"), hidden: !showBusinesses },
+    { id: "activity", label: t("admin.analytics_tab_activity") },
+  ];
+  return (
+    <nav className="flex flex-wrap gap-1 border-b border-line" aria-label={t("admin.analytics_tabs")}>
+      {items
+        .filter((item) => !item.hidden)
+        .map((item) => {
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onTab(item.id)}
+              className={`h-11 px-4 text-sm font-medium ${
+                active
+                  ? "border-b-2 border-brand text-brand"
+                  : "border-b-2 border-transparent text-muted hover:text-foreground"
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+    </nav>
   );
 }
 
@@ -84,6 +151,7 @@ export function AnalyticsPanel({
   const [data, setData] = useState<ListingAnalytics | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState<ReportTab>("overview");
 
   useEffect(() => {
     if (!locationId) return;
@@ -137,26 +205,28 @@ export function AnalyticsPanel({
     <section className="mt-6 grid gap-4">
       <Card>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-          <label className="block">
-            <span className="text-sm font-medium text-foreground">{t("dashboard.analytics_branch")}</span>
-            <select
-              value={locationId}
-              onChange={(event) => setLocationId(event.target.value)}
-              className={inputClass}
-            >
-              {many ? (
+          {many ? (
+            <label className="block">
+              <span className="text-sm font-medium text-foreground">{t("dashboard.analytics_branch")}</span>
+              <select
+                value={locationId}
+                onChange={(event) => setLocationId(event.target.value)}
+                className={inputClass}
+              >
                 <option value="">{t("dashboard.analytics_all_branches")}</option>
-              ) : null}
-              {branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branchLabel(branch)}
-                </option>
-              ))}
-            </select>
-          </label>
+                {branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {branchLabel(branch)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            <p className="text-sm text-muted">{t("dashboard.analytics_privacy")}</p>
+          )}
           {onDays ? null : <RangeToggle days={days} onDays={setDays} />}
         </div>
-        <p className="mt-3 text-xs leading-5 text-muted">{t("dashboard.analytics_privacy")}</p>
+        {many ? <p className="mt-3 text-xs leading-5 text-muted">{t("dashboard.analytics_privacy")}</p> : null}
       </Card>
 
       <AnalyticsReport
@@ -164,7 +234,10 @@ export function AnalyticsPanel({
         loading={loading}
         error={error}
         locale={locale}
+        tab={tab}
+        onTab={setTab}
         onSelectBranch={many ? setLocationId : undefined}
+        showBusinesses={false}
       />
     </section>
   );
@@ -176,6 +249,7 @@ export function AdminAnalytics() {
   const [query, setQuery] = useState("");
   const [businessId, setBusinessId] = useState("");
   const [days, setDays] = useState<RangeDays>(30);
+  const [tab, setTab] = useState<ReportTab>("overview");
   const [overview, setOverview] = useState<ListingAnalytics | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -244,6 +318,10 @@ export function AdminAnalytics() {
     setBusinessId("");
   }, [businessId, selected]);
 
+  useEffect(() => {
+    setTab("overview");
+  }, [businessId, days]);
+
   return (
     <section>
       <h1 className="text-2xl font-medium leading-none text-foreground sm:text-[32px]">
@@ -255,7 +333,7 @@ export function AdminAnalytics() {
       ) : directory?.length ? (
         <>
           <Card className="mt-6">
-            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+            <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
               <label className="block">
                 <span className="text-sm font-medium text-foreground">{t("admin.analytics_search")}</span>
                 <input
@@ -265,32 +343,31 @@ export function AdminAnalytics() {
                   placeholder={t("admin.analytics_search_hint")}
                 />
               </label>
-              <label className="block">
-                <span className="text-sm font-medium text-foreground">{t("admin.analytics_business")}</span>
-                <select
-                  value={businessId}
-                  onChange={(event) => setBusinessId(event.target.value)}
-                  className={inputClass}
-                >
-                  <option value="">{t("admin.analytics_all")}</option>
-                  {filtered.map((row) => (
-                    <option key={row.id} value={row.id}>
-                      {row.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
               <RangeToggle days={days} onDays={setDays} />
             </div>
           </Card>
 
           {selected ? (
-            <AnalyticsPanel
-              businessId={selected.id}
-              branches={selected.locations}
-              days={days}
-              onDays={setDays}
-            />
+            <div className="mt-6 grid gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setBusinessId("")}
+                    className="text-sm font-medium text-brand"
+                  >
+                    ← {t("admin.analytics_back_all")}
+                  </button>
+                  <h2 className="mt-2 text-xl font-medium text-foreground">{selected.name}</h2>
+                </div>
+              </div>
+              <AnalyticsPanel
+                businessId={selected.id}
+                branches={selected.locations}
+                days={days}
+                onDays={setDays}
+              />
+            </div>
           ) : (
             <div className="mt-6 grid gap-4">
               <AnalyticsReport
@@ -298,8 +375,12 @@ export function AdminAnalytics() {
                 loading={loading}
                 error={error}
                 locale={locale}
+                tab={tab}
+                onTab={setTab}
                 onSelectBusiness={setBusinessId}
                 businessesTitle={t("admin.analytics_by_business")}
+                searchFilter={query}
+                showBusinesses
               />
             </div>
           )}
@@ -309,6 +390,9 @@ export function AdminAnalytics() {
           {t("admin.analytics_empty")}
         </p>
       )}
+      {!businessId && filtered.length === 0 && directory?.length ? (
+        <p className="mt-4 text-sm text-muted">{t("admin.analytics_none")}</p>
+      ) : null}
     </section>
   );
 }
@@ -318,19 +402,34 @@ function AnalyticsReport({
   loading,
   error,
   locale,
+  tab,
+  onTab,
   onSelectBranch,
   onSelectBusiness,
   businessesTitle,
+  searchFilter,
+  showBusinesses,
 }: {
   data: ListingAnalytics | null;
   loading: boolean;
   error: string;
   locale: string;
+  tab: ReportTab;
+  onTab: (value: ReportTab) => void;
   onSelectBranch?: (id: string) => void;
   onSelectBusiness?: (id: string) => void;
   businessesTitle?: string;
+  searchFilter?: string;
+  showBusinesses: boolean;
 }) {
   const { t } = useI18n();
+  const businessRows = useMemo(() => {
+    const rows = data?.businesses ?? [];
+    const needle = searchFilter?.trim().toLowerCase() ?? "";
+    if (!needle) return rows;
+    return rows.filter((row) => row.name.toLowerCase().includes(needle));
+  }, [data?.businesses, searchFilter]);
+
   if (error) {
     return (
       <p className="text-sm text-[#EF4444]" role="alert">
@@ -342,84 +441,122 @@ function AnalyticsReport({
     return <p className="text-sm text-muted">{t("loading")}</p>;
   }
   if (!data) return null;
+
+  const activeTab =
+    tab === "businesses" && (!showBusinesses || !data.businesses.length) ? "overview" : tab;
+
   return (
     <>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label={t("dashboard.analytics_impressions")} value={data.totals.impressions} locale={locale} />
-        <Stat label={t("dashboard.analytics_views")} value={data.totals.views} locale={locale} />
-        <Stat label={t("dashboard.analytics_visitors")} value={data.totals.unique_visitors} locale={locale} />
-        <Stat label={t("dashboard.analytics_calls")} value={data.totals.calls} locale={locale} />
-        <Stat label={t("dashboard.analytics_directions")} value={data.totals.directions} locale={locale} />
-        <Stat label={t("dashboard.analytics_website")} value={data.totals.website} locale={locale} />
-        <Stat label={t("dashboard.analytics_instagram")} value={data.totals.instagram} locale={locale} />
-      </div>
+      <ReportTabs
+        tab={activeTab}
+        onTab={onTab}
+        showBusinesses={showBusinesses && data.businesses.length > 0}
+      />
 
-      {data.businesses.length ? (
+      {activeTab === "overview" ? (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Stat label={t("dashboard.analytics_impressions")} value={data.totals.impressions} locale={locale} />
+          <Stat label={t("dashboard.analytics_views")} value={data.totals.views} locale={locale} />
+          <Stat label={t("dashboard.analytics_visitors")} value={data.totals.unique_visitors} locale={locale} />
+          <Stat label={t("dashboard.analytics_calls")} value={data.totals.calls} locale={locale} />
+          <Stat label={t("dashboard.analytics_directions")} value={data.totals.directions} locale={locale} />
+          <Stat label={t("dashboard.analytics_website")} value={data.totals.website} locale={locale} />
+          <Stat label={t("dashboard.analytics_instagram")} value={data.totals.instagram} locale={locale} />
+        </div>
+      ) : null}
+
+      {activeTab === "businesses" ? (
         <SliceTable
           title={businessesTitle ?? t("admin.analytics_by_business")}
           column={t("admin.analytics_business")}
-          rows={data.businesses}
+          rows={businessRows}
           locale={locale}
           onSelect={onSelectBusiness}
+          paginate
         />
       ) : null}
 
-      {data.branches.length > 1 || (data.scope === "business" && data.branches.length > 0) ? (
-        <SliceTable
-          title={t("dashboard.analytics_by_branch")}
-          column={t("dashboard.analytics_branch")}
-          rows={data.branches}
-          locale={locale}
-          onSelect={onSelectBranch}
-        />
+      {activeTab === "activity" ? (
+        <div className="grid gap-4">
+          {data.branches.length > 1 || (data.scope === "business" && data.branches.length > 0) ? (
+            <SliceTable
+              title={t("dashboard.analytics_by_branch")}
+              column={t("dashboard.analytics_branch")}
+              rows={data.branches}
+              locale={locale}
+              onSelect={onSelectBranch}
+              paginate
+            />
+          ) : null}
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <h3 className="text-sm font-medium text-foreground">{t("dashboard.analytics_busy")}</h3>
+              <p className="mt-1 text-xs text-muted">{t("admin.analytics_busy_hint")}</p>
+              {data.busy_hours.length ? (
+                <ul className="mt-4 grid gap-2">
+                  {data.busy_hours.map((slot) => (
+                    <li
+                      key={slot.hour}
+                      className="flex items-center justify-between gap-3 rounded-2xl bg-[#EEF3F2] px-4 py-3 text-sm"
+                    >
+                      <span className="font-medium text-foreground">{hourRange(slot.hour)}</span>
+                      <span className="tabular-nums text-muted">
+                        {slot.views.toLocaleString(locale)} · {Math.round(slot.share * 100)}%
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-3 text-sm text-muted">{t("dashboard.analytics_busy_empty")}</p>
+              )}
+            </Card>
+
+            <Card>
+              <h3 className="text-sm font-medium text-foreground">{t("dashboard.analytics_by_hour")}</h3>
+              <p className="mt-1 text-xs text-muted">{t("admin.analytics_hour_hint")}</p>
+              <BarRow
+                items={data.by_hour.map((row) => ({
+                  key: String(row.hour),
+                  label: hourLabel(row.hour),
+                  value: row.views,
+                  highlight: data.busy_hours.some((slot) => slot.hour === row.hour),
+                }))}
+                dense
+                empty={t("dashboard.analytics_empty")}
+              />
+            </Card>
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <h3 className="text-sm font-medium text-foreground">{t("dashboard.analytics_by_day")}</h3>
+              <p className="mt-1 text-xs text-muted">{t("admin.analytics_day_hint")}</p>
+              <BarRow
+                items={data.by_day.map((row) => ({
+                  key: row.date,
+                  label: formatDay(row.date, locale),
+                  value: row.views,
+                }))}
+                empty={t("dashboard.analytics_empty")}
+              />
+            </Card>
+
+            <Card>
+              <h3 className="text-sm font-medium text-foreground">{t("dashboard.analytics_by_month")}</h3>
+              <p className="mt-1 text-xs text-muted">{t("admin.analytics_month_hint")}</p>
+              <BarRow
+                items={byMonthFromDays(data.by_day).map((row) => ({
+                  key: row.key,
+                  label: formatMonth(row.key, locale),
+                  value: row.views,
+                }))}
+                empty={t("dashboard.analytics_empty")}
+              />
+            </Card>
+          </div>
+        </div>
       ) : null}
-
-      <Card>
-        <h3 className="text-sm font-medium text-foreground">{t("dashboard.analytics_busy")}</h3>
-        {data.busy_hours.length ? (
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {data.busy_hours.map((slot) => (
-              <li
-                key={slot.hour}
-                className="rounded-full bg-[#EEF3F2] px-3 py-1.5 text-sm text-foreground"
-              >
-                {hourRange(slot.hour)}
-                <span className="ms-2 text-muted">
-                  {slot.views.toLocaleString(locale)} · {Math.round(slot.share * 100)}%
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-2 text-sm text-muted">{t("dashboard.analytics_busy_empty")}</p>
-        )}
-      </Card>
-
-      <Card>
-        <h3 className="text-sm font-medium text-foreground">{t("dashboard.analytics_by_day")}</h3>
-        <BarRow
-          items={data.by_day.map((row) => ({
-            key: row.date,
-            label: formatDay(row.date, locale),
-            value: row.views,
-          }))}
-          empty={t("dashboard.analytics_empty")}
-        />
-      </Card>
-
-      <Card>
-        <h3 className="text-sm font-medium text-foreground">{t("dashboard.analytics_by_hour")}</h3>
-        <BarRow
-          items={data.by_hour.map((row) => ({
-            key: String(row.hour),
-            label: hourLabel(row.hour),
-            value: row.views,
-            highlight: data.busy_hours.some((slot) => slot.hour === row.hour),
-          }))}
-          dense
-          empty={t("dashboard.analytics_empty")}
-        />
-      </Card>
     </>
   );
 }
@@ -430,17 +567,39 @@ function SliceTable({
   rows,
   locale,
   onSelect,
+  paginate,
 }: {
   title: string;
   column: string;
   rows: AnalyticsSlice[];
   locale: string;
   onSelect?: (id: string) => void;
+  paginate?: boolean;
 }) {
   const { t } = useI18n();
+  const [page, setPage] = useState(1);
+  const pageCount = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+
+  useEffect(() => {
+    setPage(1);
+  }, [rows]);
+
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount);
+  }, [page, pageCount]);
+
+  const visible = paginate
+    ? rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    : rows;
+
   return (
     <Card>
-      <h3 className="text-sm font-medium text-foreground">{title}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-sm font-medium text-foreground">{title}</h3>
+        {paginate && rows.length > PAGE_SIZE ? (
+          <Pager page={page} pages={pageCount} onPage={setPage} />
+        ) : null}
+      </div>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-[44rem] text-start text-sm">
           <thead>
@@ -456,7 +615,7 @@ function SliceTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {visible.map((row) => (
               <tr key={row.id} className="border-t border-line">
                 <td className="py-2 pe-4 text-start">
                   {onSelect ? (
@@ -483,7 +642,49 @@ function SliceTable({
           </tbody>
         </table>
       </div>
+      {paginate && rows.length > PAGE_SIZE ? (
+        <div className="mt-4 flex justify-end border-t border-line pt-4">
+          <Pager page={page} pages={pageCount} onPage={setPage} />
+        </div>
+      ) : null}
     </Card>
+  );
+}
+
+function Pager({
+  page,
+  pages,
+  onPage,
+}: {
+  page: number;
+  pages: number;
+  onPage: (page: number) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="flex shrink-0 items-center justify-end gap-2">
+      <p className="text-sm text-muted" aria-live="polite">
+        {t("admin.page_short", { page, pages })}
+      </p>
+      <button
+        type="button"
+        aria-label={t("admin.prev_page")}
+        disabled={page <= 1}
+        onClick={() => onPage(page - 1)}
+        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-foreground hover:border-brand disabled:cursor-not-allowed disabled:text-muted"
+      >
+        ‹
+      </button>
+      <button
+        type="button"
+        aria-label={t("admin.next_page")}
+        disabled={page >= pages}
+        onClick={() => onPage(page + 1)}
+        className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-line bg-surface text-foreground hover:border-brand disabled:cursor-not-allowed disabled:text-muted"
+      >
+        ›
+      </button>
+    </div>
   );
 }
 
