@@ -251,6 +251,7 @@
     "users_last_seen": "פעיל {date}",
     "users_never_signed_in": "עדיין לא נכנס",
     "users_empty": "אין משתמשים מתאימים.",
+    "users_api_missing": "ה־API של משתמשים עדיין לא בשרת הזה. יש לפרוס את ה־backend החדש ואז לרענן.",
     "analytics_body": "כל האפליקציה, אחר כך כל עסק וסניף. הספירות מגיעות מאפליקציית Ragly, לא מ-Google Analytics.",
     "analytics_search": "חיפוש עסקים",
     "analytics_search_hint": "שם",

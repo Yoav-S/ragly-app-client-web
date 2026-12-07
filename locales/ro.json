@@ -352,6 +352,7 @@
     "users_last_seen": "Activ {date}",
     "users_never_signed_in": "Nicio autentificare încă",
     "users_empty": "Niciun utilizator nu se potrivește.",
+    "users_api_missing": "API-ul de utilizatori nu e încă pe acest server. Deploy la backend-ul nou, apoi reîncarcă.",
     "businesses_hint": "Gestionează toate listările de pe Ragly.",
     "stat_total": "Total afaceri",
     "create_business": "Creează o afacere",

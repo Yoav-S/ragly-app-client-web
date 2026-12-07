@@ -353,6 +353,7 @@
     "users_last_seen": "Active {date}",
     "users_never_signed_in": "No sign-in yet",
     "users_empty": "No users match.",
+    "users_api_missing": "The users API is not on this server yet. Deploy the latest backend, then reload.",
     "businesses_hint": "Manage all business listings on Ragly.",
     "stat_total": "Total businesses",
     "create_business": "Create business",

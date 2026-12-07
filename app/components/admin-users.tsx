@@ -12,6 +12,7 @@ import type {
   AdminUserSort,
 } from "@/lib/admin-users";
 import { auth } from "@/lib/firebase";
+import { ApiError } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { useI18n } from "@/lib/i18n";
 
@@ -104,7 +105,11 @@ export function AdminUsers() {
           setError("");
         } catch (err: unknown) {
           if (!cancelled && requestId === requestRef.current) {
-            setError(errorMessage(err, t));
+            if (err instanceof ApiError && err.status === 404) {
+              setError(t("admin.users_api_missing"));
+            } else {
+              setError(errorMessage(err, t));
+            }
           }
         } finally {
           if (!cancelled && requestId === requestRef.current) setLoading(false);
@@ -224,9 +229,7 @@ export function AdminUsers() {
           <p className="px-4 pb-4 text-sm text-[#EF4444]" role="alert">
             {error}
           </p>
-        ) : null}
-
-        {loading && items.length === 0 ? (
+        ) : loading && items.length === 0 ? (
           <p className="px-5 py-12 text-center text-sm text-muted">{t("loading")}</p>
         ) : items.length === 0 ? (
           <p className="px-5 py-12 text-center text-sm text-muted">{t("admin.users_empty")}</p>

@@ -352,6 +352,7 @@
     "users_last_seen": "Был {date}",
     "users_never_signed_in": "Ещё не входил",
     "users_empty": "Нет подходящих пользователей.",
+    "users_api_missing": "API пользователей ещё нет на этом сервере. Задеплойте свежий бэкенд и обновите страницу.",
     "businesses_hint": "Все заведения Ragly в одном списке.",
     "stat_total": "Всего бизнесов",
     "create_business": "Создать бизнес",

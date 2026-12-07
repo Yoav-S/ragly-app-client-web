@@ -100,7 +100,7 @@ export function AdminShell({
           >
             <BurgerIcon open={menuOpen} />
           </button>
-          <p className="min-w-0 truncate text-xl font-medium leading-none text-brand sm:text-[28px]">{t("admin.title")}</p>
+          <p className="min-w-0 truncate text-xl font-medium leading-tight text-brand sm:text-[28px]">{t("admin.title")}</p>
           <nav className="hidden flex-1 items-center justify-center gap-1 md:flex">
             {tabs.map((item) => (
               <button
