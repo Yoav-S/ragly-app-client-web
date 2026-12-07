@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useLayoutEffect, useState } from "rea
 import { useRouter, useSearchParams } from "next/navigation";
 import { AdminAnalytics } from "../components/analytics-panel";
 import { AdminCreateForm } from "../components/admin-create-form";
+import { AdminOverviewPanel } from "../components/admin-overview";
 import { AdminShell, useAdminSession, type AdminTab } from "../components/admin-shell";
 import { AdminUsers } from "../components/admin-users";
 import { BusinessDirectory } from "../components/business-directory";
@@ -164,6 +165,8 @@ function Admin() {
         <AdminAnalytics />
       ) : tab === "users" ? (
         <AdminUsers />
+      ) : tab === "overview" ? (
+        <AdminOverviewPanel onTab={go} />
       ) : (
         <EmptyTab title={t(`admin.tab_${tab}`)} />
       )}
